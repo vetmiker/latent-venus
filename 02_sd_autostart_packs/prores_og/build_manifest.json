@@ -2,14 +2,14 @@
   "target_firmware": "DC-S9 FW 0210",
   "sd_root_files": {
     "S9AUTO.BIN": {
-      "size": 1744,
-      "sha256": "1dc0126e4d890e0e7d002b27539e07b65017cbcbd01918e2ddf28e6e6a2d5ea6",
-      "payload_fnv1a32": "0x59d57a7c"
+      "size": 1776,
+      "sha256": "24b2446fb8332a38238d96f4361c9a9f530887673b6329fc8484d9769375a153",
+      "payload_fnv1a32": "0x9629bb30"
     },
     "S9OG.DAT": {
-      "size": 8384,
-      "sha256": "7f8c57bf96a2baedbe00a2dacb48aecf29706e168ba8cfa1e0c4aa6d7a0dbe0c",
-      "payload_fnv1a32": "0x8f8dbd4e"
+      "size": 8400,
+      "sha256": "4c5b928539c975df989b2b4aa1a292b975793734c581984d3ad704d4f372c140",
+      "payload_fnv1a32": "0x6e81457b"
     }
   },
   "image": {
@@ -42,6 +42,8 @@
     "0x11f0457a4",
     "0x11e7d7fa4",
     "0x11e7dc4d4",
+    "0x11e8acb1c",
+    "0x11e8ace84",
     "0x11c44ba70",
     "0x11c93f298",
     "0x10f9f09a8",

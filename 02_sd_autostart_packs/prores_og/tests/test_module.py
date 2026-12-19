@@ -135,7 +135,7 @@ test()
 for site in order:
     test(site)
 print(
-    "PASS Unicorn: exact image, publication order, ABI and 38 dropped-record rollbacks"
+    "PASS Unicorn: exact image, publication order, ABI and 40 dropped-record rollbacks"
 )
 
 for site in (base, next(a for a in order if len(stock[a]) == 60)):
