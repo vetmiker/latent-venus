@@ -551,6 +551,69 @@ STOCK_HOOKS = {
 }
 
 
+def live_view(base):
+    """Use the native split display for OG. Compact firmware badges encode a fixed codec and rate."""
+    # The descriptor builder has already saved LR and loaded the quality ID
+    # into w22. Preserve the compact visibility test and stock layout dispatch.
+    code = assemble(f"""
+.text
+hud:
+    b select_quality
+    b draw
+select_quality:
+    cmp w22,#0x1db
+    b.eq og
+    cmp w22,#0x1d4
+    b.eq og
+    cmp w22,#0x1d8
+    b.eq og
+    tbnz w0,#6,expanded
+    b hud + {0x11E8ACB58 - base}
+expanded:
+    b hud + {0x11E8ACB20 - base}
+og:
+    tbnz w0,#6,fields
+    bl hud + {0x11E8A38C0 - base}
+    tst w0,#0xff
+    b.ne fields
+    b hud + {0x11E8ACA8C - base}
+fields:
+    // FW 0210 row 1F1 (C4K ProRes 422, 23.98p), with resolution
+    // resources from 13A (6K) and 232 (3840 wide).
+    mov w27,#0x3d3c
+    mov w8,#0x3d39
+    cmp w22,#0x1db
+    csel w27,w8,w27,eq
+    mov w8,#0x46b2
+    cmp w22,#0x1d8
+    csel w27,w8,w27,eq
+    mov w8,#0x4357
+    fmov s8,w8
+    mov w26,#0x33e4
+    mov w25,#0x33f4
+    mov w20,#0x4358
+    mov w23,#0
+    mov w24,#8
+    b hud + {0x11E8ACCB0 - base}
+draw:
+    // A stock compact descriptor has zero split fields. Only use the
+    // split renderer when the compact slot is empty and ProRes is set.
+    cbz w20,empty
+    b hud + {0x11E8ACE88 - base}
+empty:
+    mov w8,#0x4357
+    cmp w25,w8
+    b.ne hidden
+    b hud + {0x11E8ACEDC - base}
+hidden:
+    b hud + {0x11E8ACE30 - base}
+""")
+    return code, (
+        (0x11E8ACB1C, 0x363001E0, base),
+        (0x11E8ACE84, 0x34FFFD74, base + 4),
+    )
+
+
 def fixed_layout():
     """Link the image and ordered firmware records for FW 0210."""
     record, entries = recording(FIXED_BASE)
@@ -565,7 +628,10 @@ def fixed_layout():
 
     place(0, OG_UI, record)
     place(OG_UI, OG_ART, ui)
-    place(OG_ART, OG_FMT, art)
+    hud_offset = 0x1100
+    hud, live_sites = live_view(FIXED_BASE + hud_offset)
+    place(OG_ART, hud_offset, art)
+    place(hud_offset, OG_FMT, hud)
 
     def words(value):
         return struct.pack("<I", value)
@@ -610,6 +676,8 @@ def fixed_layout():
     ]
     for v, old in [(OG_LABEL_LIST, "8befff97"), (OG_LABEL_DETAIL, "e1ab40b9")]:
         hooks.append((v, bytes.fromhex(old), sites[v], "display"))
+    for va, old, dest in live_sites:
+        hooks.append((va, words(old), words(branch(va, dest)), "live view"))
     used = set(range(FIXED_BASE, FIXED_BASE + IMAGE_SIZE, 4))
     plan = checks + setup + gates + hooks + pointers
     for va, old, new, label in plan:

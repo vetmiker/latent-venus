@@ -126,7 +126,7 @@ for label, bad in [
     ("corrupt", b"BAD" + data[3:]),
 ]:
     run(label, cards={**files, "S9OG.DAT": bad})
-for addr in [base, plan[0][0], plan[-1][0], build.og.SIXK_SITE]:
+for addr in [base, plan[0][0], plan[-1][0], 0x11E8ACB1C, 0x11E8ACE84, build.og.SIXK_SITE]:
     run(f"conflict {addr:x}", initial={**stock, addr: b"\x55" * len(stock[addr])})
 
 limit = (build.ALLOCATION - len(data) - 16) // 8
