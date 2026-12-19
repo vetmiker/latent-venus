@@ -26,7 +26,7 @@ One cold boot produced three short, decodable 10-bit ProRes 422 clips with stere
 
 ## Offline checks
 
-Use Python 3.10+, Clang with AArch64 support, llvm-readobj, llvm-objcopy, Unicorn 2, Keystone Engine and Capstone. From this folder run
+Use Python 3.10+, Clang with AArch64 support, llvm-readobj, llvm-objcopy, Unicorn 2 and Capstone. From this folder run
 
 ```sh
 python -B tests/test_pack.py
