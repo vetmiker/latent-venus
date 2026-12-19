@@ -8,6 +8,8 @@ Adds three full-frame modes at 23.98p (59.94 Hz), listed in descending resolutio
 | C4K OG | 4096 × 2736 |
 | UHD OG | 3840 × 2560 |
 
+Live view uses the camera’s separate format, resolution, profile and frame-rate fields for these modes in both display layouts. Firmware replay verified the drawing calls. LCD spacing still needs a camera check.
+
 ## Use
 
 Requires the [State 8 base](../../01_state8_base/README.md), a separate flash modification. This pack applies RAM changes at startup. Use it alone. Other packs share the same startup filename.
@@ -22,7 +24,7 @@ To disable, power off in MOV, wait for card activity to stop and remove both pac
 
 ## Verification
 
-One cold boot produced three short, decodable 10-bit ProRes 422 clips with stereo PCM audio. The 6K sample averaged 174 MB/s. Sustained recording, repeated boots and exclusive use of the fixed RAM region remain unverified. The recording buffer shrinks from 254 to 128 MiB.
+Before the live-view update, one cold boot produced three short, decodable 10-bit ProRes 422 clips with stereo PCM audio. The 6K sample averaged 174 MB/s. Sustained recording, repeated boots and exclusive use of the fixed RAM region remain unverified. The recording buffer shrinks from 254 to 128 MiB.
 
 ## Offline checks
 
@@ -33,4 +35,4 @@ python -B tests/test_pack.py
 python -B tests/test_module.py
 ```
 
-The tests rebuild in memory, compare both card files and the manifest, and exercise startup and rollback. To regenerate the files, run `python -B src/build.py`. The builder reuses the [pinned menu specifications](../prores_alli/spec/) and adapts the [MIT-licensed recording code](https://github.com/vetmiker/lumix-s9-mod/tree/6f8499735f010fd4f4f3a46c267c0742813a1997/experimental_prores_og).
+The tests rebuild in memory, compare both card files and the manifest, and exercise startup and rollback. To regenerate the files, run `python -B src/build.py`. The builder reuses the [pinned menu specifications](../prores_alli/spec/) and adapts the [MIT-licensed recording code](https://github.com/vetmiker/lumix-s9-mod/tree/0cc03b409f2ed9dc101d0aa2b731ac7808058a91/experimental_prores_og).

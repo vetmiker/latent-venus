@@ -7,7 +7,7 @@
 | 包名 | 目标固件 | 卡上交付文件 | 核心能力与机制 | 文档入口 |
 | --- | --- | --- | --- | --- |
 | `prores_alli` | DC-S9 MC8259 FW 0210 | `S9AUTO.BIN` (1520 B) + `S9PRMR.DAT` (2928 B) | 解锁 ProRes（保留 MP4 Lite）+ 43 项 All-Intra 录像档位；通过固件 `ALLOC(0x11CA5EEE0)` 动态分配堆内存，两遍预检后按序注入 5 门禁 + 12 指针 | [prores_alli/README.md](prores_alli/README.md) |
-| `prores_og` | DC-S9 MC8259 FW 0210 | `S9AUTO.BIN` (1744 B) + `S9OG.DAT` (8384 B) | 全画幅 ProRes 422 Open Gate（6K、C4K、UHD，23.98p） | [prores_og/README.md](prores_og/README.md) |
+| `prores_og` | DC-S9 MC8259 FW 0210 | `S9AUTO.BIN` (1776 B) + `S9OG.DAT` (8400 B) | 全画幅 ProRes 422 Open Gate（6K、C4K、UHD，23.98p） | [prores_og/README.md](prores_og/README.md) |
 
 ## 新增三级功能包规范
 

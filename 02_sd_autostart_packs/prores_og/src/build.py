@@ -12,8 +12,8 @@ PACK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACK.parents[1] / "01_state8_base"))
 from kit.s9mod import card
 
-IMAGE = "a84febc0b2512a43db41390dee0e8458cc1f1a024f72157c8975538edb614204"
-PLAN = "a29bbe92f56b8e4cbd23d453e2dbead1abe9da711e202a159e1bf1afde590d44"
+IMAGE = "f8691dcbc797ec2380270575f0571af4a08d7ab5e20f182147b8183eb174b75a"
+PLAN = "fa667cc94aaab123fea4d8c5bfec7e5cc53a4ef1394c94e13b9178510998255c"
 
 
 # The loader and feature share a 16 KiB pool. Leave room for both
