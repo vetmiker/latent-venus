@@ -26,10 +26,10 @@ import build
 
 if not __debug__:
     raise SystemExit("Assertions required")
-files = build.build()
+image, plan = build.og.fixed_layout()
+files = build.build(image, plan)
 body = files["S9AUTO.BIN"][16:]
 data = files["S9OG.DAT"]
-image, plan = build.og.fixed_layout()
 base = build.og.FIXED_BASE
 scratch = b"\xfb" + b"\xff" * (len(image) - 1)
 stock = {base: scratch, **{v: a for v, a, b, k in plan}}
