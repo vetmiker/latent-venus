@@ -76,7 +76,7 @@ hash:
     ldrb w0, [x0]
     cbnz w0, finish
 
-    // Accept all-zero scratch or only FF-like words, as in FixedGate.
+    // Accept all-zero scratch or only FF-like words.
     adr x22, records
     add x21, x22, #16*{count}
     ldr x0, ={base}

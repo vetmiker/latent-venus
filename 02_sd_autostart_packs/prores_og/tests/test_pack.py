@@ -13,11 +13,11 @@ import build
 
 if not __debug__:
     raise SystemExit("Do not disable assertions")
-files = build.build()
-assert build.manifest(files) == json.loads((build.PACK / "build_manifest.json").read_text())
+image, plan = build.og.fixed_layout()
+files = build.build(image, plan)
+assert build.manifest(files, image, plan) == json.loads((build.PACK / "build_manifest.json").read_text())
 for name, content in files.items():
     assert (build.PACK / "sd_root" / name).read_bytes() == content, name
-image, plan = build.og.fixed_layout()
 base = build.og.FIXED_BASE
 data = files["S9OG.DAT"]
 heap = 0x11F200810

@@ -25,8 +25,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def build():
-    image, plan = og.fixed_layout()
+def build(image, plan):
     raw = b"".join(struct.pack("<QI", va, len(a)) + a + b for va, a, b, _ in plan)
     if digest(image) != IMAGE or digest(raw) != PLAN or og.FIXED_BASE != 0x11E5AC000:
         raise ValueError("unreviewed image or firmware plan")
@@ -68,8 +67,7 @@ def build():
     return {"S9AUTO.BIN": auto, "S9OG.DAT": bytes(data)}
 
 
-def manifest(files):
-    image, plan = og.fixed_layout()
+def manifest(files, image, plan):
     return {
         "target_firmware": "DC-S9 FW 0210",
         "sd_root_files": {
@@ -86,9 +84,10 @@ def manifest(files):
 
 
 if __name__ == "__main__":
-    files = build()
+    image, plan = og.fixed_layout()
+    files = build(image, plan)
     out = PACK / "sd_root"
     out.mkdir(exist_ok=True)
     for name, data in files.items():
         (out / name).write_bytes(data)
-    (PACK / "build_manifest.json").write_text(json.dumps(manifest(files), indent=2) + "\n")
+    (PACK / "build_manifest.json").write_text(json.dumps(manifest(files, image, plan), indent=2) + "\n")

@@ -16,7 +16,9 @@ Requires the [State 8 base](../../01_state8_base/README.md), a separate flash mo
 2. Back up any existing startup pack. Copy both files from [sd_root](sd_root/) to the card root.
 3. Cold boot with the card inserted. Select **Rec. File Format → Apple ProRes**, then **Rec Quality**.
 
-Startup skips the patch if MOV, idle state, memory or firmware checks fail. It tries once per boot. To disable, return to MOV, power off, remove the pack and cold boot after a battery pull. The State 8 base remains installed.
+**Return to MOV before powering off.** The pack runs once at startup and skips installation if another format is selected, the recorder is busy, or memory or firmware checks fail.
+
+To disable, power off in MOV, wait for card activity to stop and remove both pack files. Remove the battery for 5–10 seconds before restarting. The State 8 base remains installed.
 
 ## Verification
 
