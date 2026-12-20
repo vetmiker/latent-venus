@@ -22,7 +22,14 @@ def seal(result, header=64):
 def candidate(core):
     if hashlib.sha256(core).hexdigest() != CORE_SHA:
         raise ValueError('Expected unmodified configuration B')
-    return seal(extend(core, 'restart.s', SITES, 49152))
+    result = extend(core, 'restart.s', SITES, 49152)
+    # The store at +0x3c clears the mode selector (+0x3e) along with
+    # other switches. Keep the separate dial delta clear at +0x40.
+    for site in (0x31c0, 0x3350):  # key release and open menu
+        if struct.unpack_from('<II', result, site) != (0xb9003c3f, 0xb900403f):
+            raise ValueError('Unexpected input filter')
+        struct.pack_into('<I', result, site, 0xd503201f)  # nop
+    return seal(result)
 
 
 def loader(original, core):

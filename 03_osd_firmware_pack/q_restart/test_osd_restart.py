@@ -64,13 +64,18 @@ def replay(core, package, prior_q, scenario):
                            (UC_ARM64_REG_SP, END), (UC_ARM64_REG_LR, END)]:
             u.reg_write(reg, value)
 
-    def key(held, passthrough=False):
-        u.mem_write(PACKET, struct.pack('<II', held, held) + bytes(64))
+    def key(held, passthrough=False, filtered=False):
+        packet = bytearray(0x58)
+        struct.pack_into('<II', packet, 0, held, held)
+        struct.pack_into('<II', packet, 0x3c, 0x03190201, 0x0001ff00)
+        u.mem_write(PACKET, bytes(packet))
         u.reg_write(UC_ARM64_REG_X1, PACKET)
         assert get(KEY) == ACTIVE
         run(KEY, NATIVE)
         assert get(PACKET) == get(PACKET + 4) == (held if passthrough else 0)
-        assert get(UI + 0x400) == int(bool(held) and not passthrough)
+        assert get(PACKET + 0x3c) == (0 if filtered and not fixed else 0x03190201)
+        assert get(PACKET + 0x40) == (0 if filtered else 0x0001ff00)
+        assert get(UI + 0x400) == int(held == Q and not passthrough)
 
     second = False
     attempts = 0
@@ -110,9 +115,15 @@ def replay(core, package, prior_q, scenario):
         context()
         run(BASE + 0x3cc4, BASE + 0x3d3c)
         assert get(UI + 0x340) == 1 and get(UI + 0x400) == 0
+        # Use nonzero switch positions. Zero-filled packets hid a false
+        # mode-dial transition while the menu was open.
+        for button in (0x100, 0x200, 0x800):
+            key(button, passthrough=True, filtered=True)
+        key(0x80, filtered=True)
         context()
         run(BASE + 0x3a40, END)
-        key(0)
+        assert get(UI + 0x344) == 1
+        key(0, filtered=True)
         assert get(UI + 0x344) == 0
 
     second = True
