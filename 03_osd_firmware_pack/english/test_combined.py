@@ -7,6 +7,7 @@ from unicorn.arm64_const import (UC_ARM64_REG_X23, UC_ARM64_REG_X27, UC_ARM64_RE
                                 UC_ARM64_REG_X22, UC_ARM64_REG_X28, UC_ARM64_REG_SP,
                                 UC_ARM64_REG_LR, UC_ARM64_REG_PC)
 import combined as c
+import test_loader
 
 if not __debug__:
     raise SystemExit('Assertions required')
@@ -24,8 +25,24 @@ assert len(core) - 64 == struct.unpack_from('<I', core, 4)[0]
 assert c.fnv1a32(core[64:]) == struct.unpack_from('<I', core, 8)[0]
 q_only = c.restart.candidate(source['S9CORE.BIN'])
 assert core[12:0x2dc] == q_only[12:0x2dc] and core[0x2e0:] == q_only[0x2e0:]
-assert source['S9AUTO.BIN'] == files['S9AUTO.BIN'] == translated['S9AUTO.BIN']
+for package in (files, translated):
+    loader = package['S9AUTO.BIN']
+    test_loader.verify(loader, package['S9CORE.BIN'])
+    assert loader == c.restart.loader(source['S9AUTO.BIN'], package['S9CORE.BIN'])
+    assert struct.unpack_from('<II', loader, 4) == (len(loader)-16, c.fnv1a32(loader[16:]))
 assert translated['S9MOD.PKG'] == pkg
+assert set(files) == {'S9AUTO.BIN', 'S9CORE.BIN', 'S9MOD.PKG', 'S9MOD.TXT'}
+# No standalone workspace writes, old menu pointers or stale companion file.
+for _, _, ops in c.profiles(pkg):
+    for op, delta, _, value in ops:
+        addr = c.BASE + delta
+        size = value if op == 2 else 4
+        assert addr + size <= c.og.FIXED_BASE or addr >= c.og.FIXED_BASE + c.og.IMAGE_SIZE
+for _, _, new, label in plan:
+    if label in ('alli_add', 'prores_add'):
+        assert scratch <= int.from_bytes(new, 'little') < scratch + len(image)
+assert b'S9OG.DAT' not in files['S9AUTO.BIN']
+print('PASS no standalone OG files, targets or menu pointers')
 for i, (a, b) in enumerate(zip(core, translated['S9CORE.BIN'], strict=True)):
     assert a == b or 8 <= i < 12 or c.TEXT <= i < c.END
 assert len(pkg) <= 0x2e000 and struct.unpack_from('<I', pkg, 8)[0] == len(pkg)

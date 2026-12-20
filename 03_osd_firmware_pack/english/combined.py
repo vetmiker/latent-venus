@@ -123,7 +123,8 @@ def build(*, english_labels=False):
     pkg = combine(files['S9MOD.PKG'])
     if [key for pos, key, _ in profiles(pkg) if pkg[pos+3]] != [11]:
         raise ValueError('Only the ProRes profile should start automatically')
-    for name, data in [('S9MOD.PKG', pkg), ('S9CORE.BIN', bytes(core))]:
+    loader = restart.loader(files['S9AUTO.BIN'], core)
+    for name, data in [('S9MOD.PKG', pkg), ('S9CORE.BIN', bytes(core)), ('S9AUTO.BIN', loader)]:
         def stamp(blob):
             return f'{len(blob):5} B  {hashlib.sha256(blob).hexdigest()}'.encode()
         if files['S9MOD.TXT'].count(stamp(files[name])) != 1:

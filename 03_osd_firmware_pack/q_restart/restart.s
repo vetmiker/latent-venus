@@ -1,44 +1,20 @@
 // Configuration B only. Offsets from the start of S9CORE.BIN, header included.
 // Keep the original handler and restoration flag (+0x33c) intact. +0x42c
-// is a separate readiness word after the display cleanup result (+0x428).
+// is a poll counter after the display cleanup result (+0x428).
 .text
 start:
-    b enter
-    b check_task
     b input
     b closed
     b opened
     b allocate
+    b publish
 
-enter:
-    add x9, x22, #8, lsl #12
-    str wzr, [x9, #0x42c]
-    ldr w9, [x22]
-    b start+0x6e0-{offset}
-
-check_task:
-    ldr w10, [sp, #8]
-    cbnz w9, resume
-    // DC-S9 0210 task status. P05 0x10f943d38 tests bit 4 for dormant.
-    ldr w11, [sp, #16]
-    tbnz w11, #4, restart
-    // Compare the firmware slot and RTOS ID recorded by the original
-    // creator at 0x850..0x874. Never trust a priority match alone.
-    ldr w11, [x22, #0x14]
-    sub w12, w11, #1
-    cmp w12, #0x3fe
-    b.hi restart
-    mov w12, #24
-    ldr x13, =0x10fae4d84
-    madd x13, x11, x12, x13
-    ldr w12, [x13]
-    ldr w11, [x22, #0x10]
-    cmp w11, w12
-    b.eq resume
-restart:
-    mov w9, #1
-resume:
-    b start+0x8e0-{offset}
+// The first check (w14=1) runs before display allocation. Only the
+// second call from the initialized polling loop may publish the handler.
+publish:
+    cbnz w14, start+0x3428-{offset}
+    str w9, [x10]
+    b start+0x3400-{offset}
 
 // A retained handler must not consume any input until the worker polls.
 input:
@@ -49,17 +25,34 @@ ready:
     ldr w9, [x8, #0x350]
     b start+0x306c-{offset}
 closed:
-    ldr w9, [x28, #0x348]
-    cbnz w9, 1f
-    mov w10, #1
-    str w10, [x28, #0x42c]
-1:  b start+0x3cc8-{offset}
+    adr x15, start+0x3cc8-{offset}
+    b poll
 opened:
+    adr x15, start+0x3aa0-{offset}
+poll:
     ldr w9, [x28, #0x348]
-    cbnz w9, 1f
-    mov w10, #1
+    cbnz w9, stopping
+    // The running worker alone can republish its own handler after
+    // P06 is restored. Use upstream's stock-or-self comparison.
+    ldr x10, =0x11c9e6d90
+    ldr w10, [x10]
+    ldr w11, =0x97fcc734
+    cmp w10, w11
+    b.ne tick
+    stp x15, x30, [sp, #-16]!
+    mov w0, wzr
+    bl start+0x3368-{offset}
+    ldp x15, x30, [sp], #16
+tick:
+    ldr w10, [x28, #0x42c]
+    adds w10, w10, #1
+    csinc w10, w10, wzr, ne
     str w10, [x28, #0x42c]
-1:  b start+0x3aa0-{offset}
+    mov w9, wzr
+    br x15
+stopping:
+    str wzr, [x28, #0x42c]
+    br x15
 
 // Only retry transient pool creation/allocation failure. The stock
 // allocator frees failed allocations before returning. Preserve all errors.

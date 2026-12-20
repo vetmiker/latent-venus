@@ -78,11 +78,7 @@ def replay(core, package, prior_q, scenario):
     def stub(uc, addr, size, user):
         nonlocal attempts
         value = 0
-        if addr == QUERY:
-            put(uc.reg_read(UC_ARM64_REG_X1) + 16, 16 if scenario == 'dormant' else 4)
-            put(uc.reg_read(UC_ARM64_REG_X1) + 8, 145 if scenario == 'different' else 144)
-            value = 1 if scenario == 'missing' else 0
-        elif addr == CREATE:
+        if addr == CREATE:
             attempts += int(second)
             fail = scenario == 'no_pool' or (scenario == 'transient' and attempts < 3)
             value = 0 if second and fail else 42
@@ -94,17 +90,13 @@ def replay(core, package, prior_q, scenario):
         uc.reg_write(UC_ARM64_REG_X0, value)
         uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_LR))
 
-    for addr in (QUERY, CREATE, ALLOC, 0x10f9598e0, 0x10f959f40, BASE + 0x1d40,
+    for addr in (CREATE, ALLOC, 0x10f9598e0, 0x10f959f40, BASE + 0x1d40,
                  BASE + 0x37ec, BASE + 0x210c, 0x11c759ce0, 0x11c75b3c0,
                  0x11c75ae40, 0x11c7598c0):
         u.hook_add(UC_HOOK_CODE, stub, begin=addr, end=addr)
 
     put(0x10fa4af40, 1)
     put(0x11e7f341c, 0x2a1303e2)
-    slot = 0x10fae4d84 + 24 * 322
-    u.mem_map(slot & ~4095, 4096)
-    put(slot, 0x1000209)
-    put(CTRL + 20, 322)
     put(KEY, STOCK)
     put(CTRL, 0x42433953)
     put(CTRL + 4, 13)
@@ -125,40 +117,33 @@ def replay(core, package, prior_q, scenario):
 
     second = True
     context()
-    if scenario == 'slot_reused':
-        put(slot, 0x100020a)
-    if scenario in ('missing', 'different', 'same', 'dormant', 'slot_reused'):
-        reuse = scenario == 'same' or (not fixed and scenario in ('dormant', 'slot_reused'))
-        u.reg_write(UC_ARM64_REG_X2, BASE)
-        run(BASE + 64, END if reuse else BASE + 0x770)
-        if not reuse:
-            assert get(CTRL + 4) == 1
-            return 'initializing new worker'
-        assert u.reg_read(UC_ARM64_REG_X0) == 0x53396f00
-        assert get(UI + 0x400) == 1
-        put(UI + 0x400, 0)  # isolate the next physical tap
-        key(Q, passthrough=fixed)
-        if fixed:
-            for begin in (0x3cc4, 0x3a9c):
-                context()
-                run(BASE + begin, BASE + begin + 4)
-                key(Q)
-                put(UI + 0x400, 0)
-                put(UI + 0x42c, 0)
-            return 'native Q until live worker polls'
-        return 'reuse without worker acknowledgment, Q consumed'
+    if scenario == 'restored':
+        if not fixed:
+            return 'upstream has no poll repair'
+        for begin in (0x3cc4, 0x3a9c):
+            context()
+            put(KEY, STOCK)
+            put(UI + 0x42c, 0xffffffff)
+            run(BASE + begin, BASE + begin + 4)
+            assert get(KEY) == ACTIVE and get(UI + 0x42c) == 1
+            key(Q)
+            put(UI + 0x400, 0)
+            put(UI + 0x42c, 0)
+            key(Q, passthrough=True)
+        return 'live poll restores Q, inactive handler passes through'
 
-    # Exercise worker startup independently from the task ID check.
-    u.reg_write(UC_ARM64_REG_X22, CTRL)
-    run(BASE + 0x6dc, BASE + 0x6e0)
-    context()
-    if scenario == 'cold_hook':
+    # Stage one has already cleared the newly allocated UI pages.
+    put(UI + 0x42c, 0)
+    if scenario in ('cold_hook', 'no_pool', 'alloc_fail', 'overlap'):
         put(KEY, STOCK)
     put(CTRL + 4, 13)
     put(UI + 0x33c, 0)
     failed = scenario in ('no_pool', 'alloc_fail', 'overlap') or (scenario == 'transient' and not fixed)
     run(BASE + 0x4fc, BASE + (0x5e4 if failed else 0x3cc8))
-    key(Q, passthrough=fixed and failed)
+    if fixed and failed:
+        assert get(KEY) == STOCK
+    else:
+        key(Q)
     assert attempts == (3 if fixed and scenario in ('no_pool', 'transient', 'alloc_fail') else 1)
     if failed:
         assert get(CTRL + 4) == 20 and get(CTRL + 8) == (0x53396f17 if scenario == 'overlap' else 0x53396f14)
@@ -195,8 +180,7 @@ if __name__ == '__main__':
         english = bytearray(patch)
         english[15956:17794] = translated[15956:17794]
         patches.append(restart.seal(english))
-    for scenario in ('cold_hook', 'retained', 'missing', 'different', 'same',
-                     'dormant', 'slot_reused', 'transient', 'no_pool', 'alloc_fail', 'overlap'):
+    for scenario in ('cold_hook', 'retained', 'restored', 'transient', 'no_pool', 'alloc_fail', 'overlap'):
         results = {replay(data, pkg, pressed, scenario)
                    for data in versions.values() for pressed in (False, True)}
         after = {replay(build, pkg, pressed, scenario) for build in patches for pressed in (False, True)}
