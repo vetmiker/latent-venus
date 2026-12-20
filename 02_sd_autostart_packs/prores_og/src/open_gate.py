@@ -614,11 +614,11 @@ hidden:
     )
 
 
-def fixed_layout():
+def fixed_layout(base=FIXED_BASE):
     """Link the image and ordered firmware records for FW 0210."""
-    record, entries = recording(FIXED_BASE)
-    headers, art, _ = badges(FIXED_BASE + OG_ART)
-    ui, sites, _ = display(FIXED_BASE + OG_UI, headers)
+    record, entries = recording(base)
+    headers, art, _ = badges(base + OG_ART)
+    ui, sites, _ = display(base + OG_UI, headers)
     image = bytearray(IMAGE_SIZE)
 
     def place(start, limit, data):
@@ -629,7 +629,7 @@ def fixed_layout():
     place(0, OG_UI, record)
     place(OG_UI, OG_ART, ui)
     hud_offset = 0x1100
-    hud, live_sites = live_view(FIXED_BASE + hud_offset)
+    hud, live_sites = live_view(base + hud_offset)
     place(OG_ART, hud_offset, art)
     place(hud_offset, OG_FMT, hud)
 
@@ -655,7 +655,7 @@ def fixed_layout():
         for q in spec["qwords"]:
             va, old, new = (int(q[k], 0) for k in ("va", "stock", "patch"))
             if new == int(blob["va"], 0):
-                pointers.append((va, qword(old), qword(FIXED_BASE + dest), name))
+                pointers.append((va, qword(old), qword(base + dest), name))
                 continue
             if va in (0x11C99E7D0, 0x11C99E7F8):
                 if new & 0xFFFFFFFF != 0x7100201F:
@@ -678,7 +678,7 @@ def fixed_layout():
         hooks.append((v, bytes.fromhex(old), sites[v], "display"))
     for va, old, dest in live_sites:
         hooks.append((va, words(old), words(branch(va, dest)), "live view"))
-    used = set(range(FIXED_BASE, FIXED_BASE + IMAGE_SIZE, 4))
+    used = set(range(base, base + IMAGE_SIZE, 4))
     plan = checks + setup + gates + hooks + pointers
     for va, old, new, label in plan:
         if va % 4 or len(old) % 4 or len(old) != len(new) or not old:
