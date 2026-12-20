@@ -1,4 +1,4 @@
-"""Offline, snapshot-bound DC-S9 0210 English OSD and open-gate integration."""
+"""Experimental DC-S9 0210 English OSD and open-gate integration."""
 import hashlib
 from pathlib import Path
 import struct
@@ -81,13 +81,10 @@ def merged_layout(pkg):
     return merged, records
 
 
-def combine(pkg, before):
+def combine(pkg):
     """Use checked word operations for scratch so reverse restore preserves its exact contents."""
     image, plan = merged_layout(pkg)
-    if len(before) != len(image) or (any(before) and any(
-        (v ^ 0xffffffff).bit_count() > 4 for v, in struct.iter_unpack('<I', before)
-    )):
-        raise ValueError('Unexpected scratch snapshot')
+    before = bytes(len(image))  # Filled in resident RAM at boot.
     records = [(og.FIXED_BASE, before, image, 'image'), *plan]
     replacements = []
     for address, old, new, name in records:
@@ -115,17 +112,50 @@ def combine(pkg, before):
     return bytes(result)
 
 
-def checked_action(read, image, plan, before):
-    """Host-side specification for the missing on-camera transition guard."""
-    guards = [(va, old) for va, old, _, tag in plan if tag == 'stock HEVC']
-    for va, old in guards:
-        if read(va, len(old)) != old:
-            return 'refuse'
-    states = [(og.FIXED_BASE, before, image)]
-    states.extend((va, old, new) for va, old, new, tag in plan if tag != 'stock HEVC')
-    current = [read(va, len(old)) for va, old, _ in states]
-    if current == [old for _, old, _ in states]:
-        return 'enable'
-    if current == [new for _, _, new in states]:
-        return 'restore'
-    return 'refuse'
+def build():
+    files = source()
+    image, plan = merged_layout(files['S9MOD.PKG'])
+    pkg = combine(files['S9MOD.PKG'])
+    core = bytearray(english(files['S9CORE.BIN']))
+    [(hevc, ref)] = [(va, old) for va, old, _, tag in plan if tag == 'stock HEVC']
+    entries = list(profiles(pkg))
+    if len(pkg) + 8 > 0x2e000 or any(pkg[pos + 3] for pos, _, _ in entries):
+        raise ValueError('Invalid package size or direct boot operations')
+    slots = struct.unpack_from('<I', pkg, entries[14][0] + 28)[0] + 8
+    offset = len(core)
+    core.extend(og.assemble((HERE / 'guard.s').read_text().format(
+        offset=offset, size=len(pkg), slots=slots, scratch=og.FIXED_BASE,
+        words=len(image)//4, base=BASE, hevc=hevc, refwords=len(ref)//4,
+        reference=','.join(map(str, ref)), header=','.join(map(str, pkg[:32])))))
+    if len(core) > 49152:
+        raise ValueError('Core too large')
+    for site, expected, target in [
+        (0x294, 0xb9001e69, offset), (0xfb8, 0xd10083ff, offset + 4),
+        (0x101c, 0xd10083ff, offset + 8), (0x14f8, 0xd100c3ff, offset + 12),
+        (0x141c, 0xd10083ff, offset + 16),
+        # Reset no longer owns the previous bulk ProRes table area.
+        (0x15b4, 0xd2880000, 0x15d4),
+    ]:
+        if struct.unpack_from('<I', core, site)[0] != expected:
+            raise ValueError(f'Unexpected core instruction at {site:#x}')
+        struct.pack_into('<I', core, site, og.branch(site, target))
+    struct.pack_into('<II', core, 4, len(core) - 64, fnv1a32(core[64:]))
+    for name, data in [('S9MOD.PKG', pkg), ('S9CORE.BIN', bytes(core))]:
+        def stamp(blob):
+            return f'{len(blob):5} B  {hashlib.sha256(blob).hexdigest()}'.encode()
+        if files['S9MOD.TXT'].count(stamp(files[name])) != 1:
+            raise ValueError('Unexpected manifest')
+        files['S9MOD.TXT'] = files['S9MOD.TXT'].replace(stamp(files[name]), stamp(data))
+        files[name] = data
+    return files
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Stage experimental English OSD in a new directory')
+    parser.add_argument('directory', type=Path)
+    out = parser.parse_args().directory
+    package = build()
+    out.mkdir()
+    for filename, contents in package.items():
+        (out / filename).write_bytes(contents)

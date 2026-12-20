@@ -1,23 +1,22 @@
 # English OSD with ProRes open gate · DC-S9 0210
 
-**Offline experiment only.** Runs in memory and produces no camera files. The existing OG SD pack and upstream OSD archive remain unchanged.
+**Experimental. Tested in ARM64 emulation only.** This builds one SD pack from upstream configuration B. It uses the existing State 8 base and unchanged OSD autorun loader. Keep the four generated files together. The standalone OG pack uses the same startup filename.
 
-The English menu uses the existing 114 string slots. **Quality → ProRes OG + All-I** keeps all 43 All-I rows and adds 5952 × 3968, 4096 × 2736 and 3840 × 2560 ProRes 422 at 23.98p to the same menu. One profile owns the shared gates and menu pointers. The separate **NR + Sharp Off** switch uses upstream S1 unchanged. S1 is video-only. Still photos can be corrupted while it is active.
+- **Quality → ProRes OG + All-I** adds 5952 × 3968, 4096 × 2736 and 3840 × 2560 ProRes 422 at 23.98p alongside 43 All-I entries. Select MOV and stop recording before changing this switch or resetting all profiles.
+- **NR + Sharp Off** uses upstream S1 independently. **Video only. Still photos can be corrupted while S1 is active.** Switch Photo Style away and back after changing S1.
+- Select one video profile at a time. The upstream saved-mode startup option controls automatic reapplication.
 
-The 14 video profiles remain mutually exclusive. The tests cover RAM coexistence with each one individually. They cannot establish sensor behavior, actual recording, OSD appearance or persistence across boots.
+## Build and test
 
-## Run
-
-Requires Python 3.10+, Unicorn 2, Clang with AArch64 support, llvm-readobj and llvm-objcopy. Run from this directory.
+Requires Python 3.10+, Unicorn 2, Clang with AArch64 support, llvm-readobj and llvm-objcopy. Run from this directory with a new local output path.
 
 ```sh
 python -B test_combined.py
+python -B combined.py /tmp/s9-english
 ```
 
-The test uses the bundled OSD core's ARM64 profile routines and synthetic memory. An optional `--capture FILE` accepts a local JSON object keyed by hexadecimal address, containing the 6,864-byte scratch snapshot in hex. Keep captures private.
+The builder pins the upstream archive. Each fresh package load checks two reads of 6,864 bytes of scratch RAM and fills the restore values in memory only. It accepts all zeros or FF-like words with up to four cleared bits each. Unexpected contents stop loading. A package reload while OG is active may therefore require a cold start.
 
-## Why deployment is blocked
+OG and S1 transitions require idle recording controllers, an intact resident package and a fully original or fully applied profile. OG also checks the stock HEVC row. Reset All checks both profiles first. On a failed store the guard attempts to reverse its own changes, leaving unfamiliar words alone. This cannot guarantee recovery after power loss or concurrent firmware changes.
 
-The last test stops the original menu toggle at its restore call. It reaches restore even when the current scratch state matches neither the snapshot nor the active image. This matters because the scratch contents can change across boots. Upstream bulk restore also clears the destination, so it cannot reproduce the original sparse contents.
-
-The host model accepts only a fully stock or fully applied profile. A camera implementation still needs that check on every transition, a fresh per-boot snapshot, idle and MOV checks, read-only HEVC validation, and recovery from interrupted writes. Confirm LCD layout and profile persistence on hardware before release.
+The emulator runs the loader validation, toggles, profile operations and reset with mocked display and cache calls. Use `--capture FILE` on the test to replay a private address-to-hex JSON scratch capture. Actual startup, saved selections, menu layout and recording still need camera verification.
