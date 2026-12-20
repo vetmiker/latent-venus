@@ -56,7 +56,15 @@ for (_, key, ops), (_, old_key, old_ops) in zip(profiles, c.profiles(original), 
     assert key == old_key and (key == 11 or ops == old_ops)
 if args.capture:
     for va, old, _, _ in plan:
-        assert (c.Path(args.capture) / hex(va)).read_bytes() == old, hex(va)
+        path = c.Path(args.capture) / hex(va)
+        if va == 0x11c9e75d4 and not path.exists():
+            # The earlier service capture predates the extra UI call site.
+            dump = c.Path(args.capture).parent / 'ramdump/full/p06_full.bin'
+            with dump.open('rb') as f:
+                f.seek(va - 0x11c336000)
+                assert f.read(4) == old
+        else:
+            assert path.read_bytes() == old, hex(va)
     print('PASS all OG firmware sites match the camera capture')
 
 u = Uc(UC_ARCH_ARM64, UC_MODE_ARM)

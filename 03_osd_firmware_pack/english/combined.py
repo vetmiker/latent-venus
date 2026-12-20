@@ -72,6 +72,22 @@ def merged_layout(pkg):
     image = image[:og.OG_LIST] + rows[:-12] + quality[142 * 12:186 * 12]
     if len(image) > 0x2000 or image[-12:] != rows[-12:]:
         raise ValueError('Invalid ProRes table')
+    # Unused gap between live-view code and the format table. Publish the
+    # callback last, after all quality descriptors and pointers are ready.
+    site, offset = 0x11c9e75d4, 0x1200
+    start = base + offset
+    calls = dict(selector=base + 0x4f0, special=0x11c972d90, quality=0x11c96d630,
+                 aspect=0x11c99c890, size=0x11c99c800, fps=0x11c99ca30,
+                 profile=0x11c99cdc0, last=0x11c99ce50, remaining=0x11cbb9780,
+                 dirty=0x11c8c57b0, original=0x11c8c5650)
+    code = og.assemble((HERE / 'preview.s').read_text().format(
+        **{name: addr - start for name, addr in calls.items()}))
+    end = offset + len(code)
+    if end > og.OG_FMT or any(image[offset:end]):
+        raise ValueError('No room for preview refresh')
+    image = image[:offset] + code + image[end:]
+    plan += ((site, bytes.fromhex('1f78fb97'),
+                 struct.pack('<I', og.branch(site, start) | 0x80000000), 'preview'),)
     return base, image, plan
 
 
@@ -79,7 +95,7 @@ def combine(pkg):
     base, image, plan = merged_layout(pkg)
     entries = list(profiles(pkg))
     # One native bulk copy followed by native checked word operations.
-    # The HEVC reference is read-only. Publish the menu pointers last.
+    # The HEVC reference is read-only. The preview callback follows the menu pointers.
     words = []
     for addr, old, new, label in plan:
         if label == 'stock HEVC':

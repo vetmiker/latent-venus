@@ -21,3 +21,9 @@ python -B test_combined.py
 Omit `--english` for the original Chinese menu. English changes only text slots and their checksum. Both builds pair the [revised loader and core](../q_restart/README.md). Keep the generated files together. The OG build also runs the original startup preflight and apply loop when cached settings exist. A cached menu selection alone cannot establish that the recording sites are still installed. The package places the OG code and tables inside the existing 8 KiB ProRes workspace.
 
 The emulator checks the native profile engine and live-view dispatch. It cannot verify the LCD, physical Q button, recording or power-switch behavior. Test these on the camera before relying on the build.
+
+### Restoring a saved OG quality
+
+The 0210 stock descriptors for the three OG slots resolve to missing mode `0x264` until the ProRes profile loads. The profile adds one checked call site in the native UI loop. If an idle camera still has the original size and aspect cached for a selected OG row, it refreshes five derived fields and requests Panasonic's time calculation and settings flush. It leaves the saved quality ID alone.
+
+Run `python -B test_preview.py /path/to/ramdump --card /path/to/staged/files` with local 0210 images `full/p05_full.bin`, `full/p06_full.bin` and `p09_full.bin`. The replay models volatile RAM, RTOS calls and media readiness. It checks firmware output fields and the mode sent to the estimator. Actual boot timing, framing, time remaining and clip output require a camera check.
