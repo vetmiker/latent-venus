@@ -9,8 +9,9 @@ The original loader can read S9CORE.BIN over a cached address before checking th
 - Read the core only into a fresh RTOS allocation. Clear its control and UI pages before use. Require the expected core checksum as well as upstream verification.
 - For a retained worker, check the task slot, ID, dormant bit, core version, polling counter and Q handler. Sample progress after 100 scheduler delay units. An ambiguous task blocks a duplicate launch and returns `0x53395b0b`. Restore only the branch matching the cached menu address.
 - Publish Q after display allocation. The polling loop can restore its handler if the firmware restores the stock instruction. Keep unknown handlers intact.
+- Preserve switch positions during menu input and key release. Firmware 0210 compares packet byte `+0x3e` with the previous mode at `0x11c914ea4`. Clearing the word at `+0x3c` creates false mode changes. The separate dial delta filter at `+0x40` stays in place.
 
-No old pool is freed by address. Repeated task loss with a surviving allocator could exhaust memory. The polling interval and the unused UI word at +0x42c need hardware validation. The tests model RTOS calls, storage and display services. They do not simulate power loss, hardware timing or lens startup.
+No old pool is freed by address. Repeated task loss with a surviving allocator could exhaust memory. One S9 retained Q after a power-switch restart. Long-term behavior and exclusive use of the UI word at +0x42c remain unverified. The tests model RTOS calls, storage and display services. They do not simulate power loss, hardware timing or lens startup.
 
 ## Reproduce offline
 
