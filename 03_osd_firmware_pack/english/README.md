@@ -18,6 +18,6 @@ From this directory, use Python 3.10+, Clang with AArch64 support, llvm-readobj,
 python -B test_combined.py
 ```
 
-Omit `--english` for the original Chinese menu. English changes only text slots and their checksum. Both builds use configuration B's original loader, button handling, verification and reset code. The package places the OG code and tables inside the existing 8 KiB ProRes workspace.
+Omit `--english` for the original Chinese menu. English changes only text slots and their checksum. Both builds use configuration B's loader and the [Q restart candidate](../q_restart/README.md). The OG build also runs the original startup preflight and apply loop when cached settings exist. A cached menu selection alone cannot establish that the recording sites are still installed. The package places the OG code and tables inside the existing 8 KiB ProRes workspace.
 
 The emulator checks the native profile engine and live-view dispatch. It cannot verify the LCD, physical Q button, recording or power-switch behavior. Test these on the camera before relying on the build.

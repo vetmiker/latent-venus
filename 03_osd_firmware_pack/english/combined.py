@@ -11,6 +11,8 @@ sys.path.insert(0, str(ROOT / '01_state8_base'))
 sys.path.insert(0, str(ROOT / '02_sd_autostart_packs/prores_og/src'))
 from kit.s9mod.card import fnv1a32
 import open_gate as og
+sys.path.insert(0, str(HERE.parent / 'q_restart'))
+import restart
 
 ARCHIVE = '93202c28d34550c3494d88a8bef77855f3359c6ffcadc68de99a126c161c482a'
 BASE = 0x10F000000
@@ -109,10 +111,18 @@ def combine(pkg):
 
 def build(*, english_labels=False):
     files = source()
-    core = files['S9CORE.BIN']
+    # Only OG is boot-enabled. A cached settings header doesn't prove that
+    # the firmware sites survived. Re-run native preflight and boot apply.
+    core = bytearray(restart.candidate(files['S9CORE.BIN']))
+    if struct.unpack_from('<I', core, 0x2dc)[0] != 0x54000820:
+        raise ValueError('Unexpected startup cache check')
+    struct.pack_into('<I', core, 0x2dc, og.branch(0x2dc, 0x2e0))
+    core = restart.seal(core)
     if english_labels:
         core = english(core)
     pkg = combine(files['S9MOD.PKG'])
+    if [key for pos, key, _ in profiles(pkg) if pkg[pos+3]] != [11]:
+        raise ValueError('Only the ProRes profile should start automatically')
     for name, data in [('S9MOD.PKG', pkg), ('S9CORE.BIN', bytes(core))]:
         def stamp(blob):
             return f'{len(blob):5} B  {hashlib.sha256(blob).hexdigest()}'.encode()

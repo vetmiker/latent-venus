@@ -20,7 +20,10 @@ core = files['S9CORE.BIN']
 pkg = files['S9MOD.PKG']
 original = source['S9MOD.PKG']
 scratch, image, plan = c.merged_layout(original)
-assert core == source['S9CORE.BIN']
+assert len(core) - 64 == struct.unpack_from('<I', core, 4)[0]
+assert c.fnv1a32(core[64:]) == struct.unpack_from('<I', core, 8)[0]
+q_only = c.restart.candidate(source['S9CORE.BIN'])
+assert core[12:0x2dc] == q_only[12:0x2dc] and core[0x2e0:] == q_only[0x2e0:]
 assert source['S9AUTO.BIN'] == files['S9AUTO.BIN'] == translated['S9AUTO.BIN']
 assert translated['S9MOD.PKG'] == pkg
 for i, (a, b) in enumerate(zip(core, translated['S9CORE.BIN'], strict=True)):
@@ -53,7 +56,7 @@ def put(addr, data):
 
 base = 0x1195bf000
 end = base + 0x60000
-put(base, core)
+put(base, translated["S9CORE.BIN"])
 put(base + 0x20000, pkg)
 put(base + 0x10000, bytes(4096))
 put(base + 0x18000, bytes(4096))
@@ -78,12 +81,14 @@ def call(entry, index=0):
     return u.reg_read(UC_ARM64_REG_X0)
 
 
-def check(active):
+def check(active, nr=None):
+    if nr is None:
+        nr = active
     assert u.mem_read(scratch, len(image)) == (image if active else bytes(len(image)))
     for va, old, new, _ in plan:
         assert u.mem_read(va, len(old)) == (new if active else old), hex(va)
     for _, delta, old, new in profiles[15][2]:
-        assert u.mem_read(c.BASE + delta, 4) == struct.pack('<I', new if active else old)
+        assert u.mem_read(c.BASE + delta, 4) == struct.pack('<I', new if nr else old)
 
 
 assert call(0xdbc) == 0  # upstream profile directory
@@ -105,32 +110,56 @@ check(False)
 print('PASS saved OG + S1, 14 video profiles, upstream Reset All and 43 All-I rows')
 
 
-def boot_memory(data, saved=3):
+def boot_memory(data, saved=3, cached=False, stop=0x41c):
     put(scratch, data)
     put(base + 0x10000, bytes(4096))
     put(base + 0x18000, bytes(4096))
+    if cached:
+        magic = 0x53394f53
+        put(base + 0x18480, struct.pack('<7I', magic, 0, saved, 0, 0, magic ^ saved, magic))
     u.reg_write(UC_ARM64_REG_SP, end)
     u.reg_write(UC_ARM64_REG_X19, base + 0x10000)
     u.reg_write(UC_ARM64_REG_X21, base)
     u.reg_write(UC_ARM64_REG_X22, base + 0x20000)
     u.reg_write(UC_ARM64_REG_X23, len(pkg))
     u.ctl_flush_tb()
-    u.emu_start(base + 0x214, base + 0x41c, count=2000000)
-    assert u.reg_read(UC_ARM64_REG_PC) == base + 0x41c
+    u.emu_start(base + 0x214, base + stop, count=2000000)
+    assert u.reg_read(UC_ARM64_REG_PC) == base + stop
+    if stop != 0x41c:
+        return
     assert call(0xdbc)  ==  0
     put(base + 0x18418, struct.pack('<I', saved))
     call(0x1f38)
-    check(True)
+    check(True, bool(saved & 2))
 
 
-for mem in (bytes(len(image)), b'\xff' * len(image), image):
-    boot_memory(mem)
-    boot_memory(image)  # Reapply over an active profile
-    assert call(0x141c, 14)  ==  0
-    boot_memory(bytes(len(image)), saved=2)  # Only NR was saved
-    assert call(0x14f8) == 0
+# Saved OG and S1 bits, nonzero padding and selective P06 retention.
+for cached in (False, True):
+    for saved in range(4):
+        for mem in (bytes(len(image)), b'\xff' * len(image), image):
+            for retained in ('none', 'P06', 'all'):
+                for va, old, new, _ in plan:
+                    keep = retained == 'all' or (retained == 'P06' and 0x11c336000 <= va < 0x11e5aa2d0)
+                    put(va, new if keep else old)
+                boot_memory(mem, saved, cached)
+                assert call(0x14f8) == 0
+                check(False)
+print('PASS all 72 boot combinations and resets')
+# A bad checksum or a conflicting target must fail before publishing OG.
+blank = bytes(len(image))
+put(base + 0x20000 + len(pkg) - 1, bytes([pkg[-1] ^ 1]))
+boot_memory(blank, cached=True, stop=0x624)
+check(False)
+put(base + 0x20000, pkg)
+for _, delta, old, new in profiles[14][2][1:]:
+    foreign = next(v for v in range(3) if v not in (old, new))
+    addr = c.BASE + delta
+    put(addr, struct.pack('<I', foreign))
+    boot_memory(blank, cached=True, stop=0x63c)
+    assert u.mem_read(addr, 4) == struct.pack('<I', foreign)
+    put(addr, struct.pack('<I', old))
     check(False)
-print('PASS upstream boot with OG enabled, saved S1, retained and nonzero workspace')
+print('PASS checksum failure and', len(profiles[14][2])-1, 'conflicting targets')
 boot_memory(image)
 for qid, resource in [(0x1db, 0x3d39), (0x1d4, 0x3d3c), (0x1d8, 0x46b2)]:
     u.reg_write(UC_ARM64_REG_X22, qid)
