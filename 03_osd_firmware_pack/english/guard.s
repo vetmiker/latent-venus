@@ -36,6 +36,8 @@ digest:
     mul w9, w9, w10
     cmp x12, x11
     b.lo 1b
+    ldr w14, [x11, #8]
+    eor w9, w9, w14
     mvn w10, w9
     ret
 
@@ -47,11 +49,12 @@ capture:
     ldr w10, ={slots}
     add x10, x22, x10
     mov w11, #{words}
-    ldr w12, [x9]
+    // An exact retained image is its own baseline. Never infer the
+    // previous boot's original padding or erase the retained image.
+    mov w17, #7 // possible matches: zero, FF-like, installed
 1:  ldr w13, [x9], #4
-    cbnz w12, sparse
-    cbnz w13, reject
-    b save
+    cbz w13, sparse
+    bic w17, w17, #1
 sparse:
     mvn w14, w13
     mov w15, #4
@@ -59,7 +62,13 @@ sparse:
     and w14, w14, w16
     subs w15, w15, #1
     b.ne 2b
-    cbnz w14, reject
+    cbz w14, installed
+    bic w17, w17, #2
+installed:
+    ldr w14, [x10, #4]
+    cmp w13, w14
+    b.eq save
+    bic w17, w17, #4
 save:
     str w13, [x10], #16
     subs w11, w11, #1
@@ -69,14 +78,19 @@ save:
 3:  ldr w13, [x9, #-4]!
     ldr w14, [x10, #-16]!
     cmp w13, w14
-    b.ne reject
+    b.eq stable
+    mov w17, wzr
+stable:
     subs w11, w11, #1
     b.ne 3b
+    ldr w11, ={size}
+    add x11, x22, x11
+    str w17, [x11, #8] // Include scratch classification in resident checksum
     bl digest
     stp w9, w10, [x11]
     ldp x30, x9, [sp], #16
-    str w9, [x19, #0x1c]
-    b start+0x298-{offset}
+    mov w9, #1
+    b start+0x29c-{offset}
 reject:
     ldp x30, x9, [sp], #16
     b start+0x624-{offset}
@@ -127,10 +141,7 @@ inspect:
     ldr w0, [sp, #8]
     cmp w0, #14
     b.ne scan
-    ldr x9, =0x116527e42
-    ldrb w9, [x9]
-    cmp w9, #6
-    b.ne bad
+    cbz w14, bad
     ldr x9, ={hevc}
     adr x10, reference
     mov w11, #{refwords}
@@ -159,6 +170,20 @@ scan:
     add x9, x9, #16
     subs w10, w10, #1
     b.ne 2b
+    ldr w9, [sp, #8]
+    cmp w9, #14
+    b.ne ready
+    ldr x9, =0x116527e42
+    ldrb w9, [x9]
+    cmp w9, #6
+    b.eq ready
+    // Reapply a saved profile when the camera retained ProRes.
+    // Never remove the recording profile while ProRes is selected.
+    cmp w9, #9
+    b.ne bad
+    cmp w8, #1
+    b.ne bad
+ready:
     mov w0, #0
     b inspected
 bad:
@@ -236,6 +261,13 @@ backwards:
     sub x23, x23, #16
     neg x27, x27
 step:
+    ldp w9, w10, [x23, #8]
+    cmp w9, w10
+    b.ne change
+    add w26, w26, #1
+    add x23, x23, x27
+    b advance
+change:
     bl owned
     b.ne rollback
     add w26, w26, #1
@@ -245,6 +277,7 @@ step:
     ldr w9, [x19, #0x7c]
     add w9, w9, #1
     str w9, [x19, #0x7c]
+advance:
     cmp w26, w25
     b.lo step
     b done
@@ -252,6 +285,9 @@ rollback:
     eor w24, w24, #3
 1:  cbz w26, failed
     sub x23, x23, x27
+    ldp w9, w10, [x23, #8]
+    cmp w9, w10
+    b.eq 2f
     bl owned
     b.ne 2f
     bl write

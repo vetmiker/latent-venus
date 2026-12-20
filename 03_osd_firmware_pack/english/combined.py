@@ -119,7 +119,7 @@ def build():
     core = bytearray(english(files['S9CORE.BIN']))
     [(hevc, ref)] = [(va, old) for va, old, _, tag in plan if tag == 'stock HEVC']
     entries = list(profiles(pkg))
-    if len(pkg) + 8 > 0x2e000 or any(pkg[pos + 3] for pos, _, _ in entries):
+    if len(pkg) + 12 > 0x2e000 or any(pkg[pos + 3] for pos, _, _ in entries):
         raise ValueError('Invalid package size or direct boot operations')
     slots = struct.unpack_from('<I', pkg, entries[14][0] + 28)[0] + 8
     offset = len(core)
@@ -130,7 +130,7 @@ def build():
     if len(core) > 49152:
         raise ValueError('Core too large')
     for site, expected, target in [
-        (0x294, 0xb9001e69, offset), (0xfb8, 0xd10083ff, offset + 4),
+        (0x298, 0x52800029, offset), (0xfb8, 0xd10083ff, offset + 4),
         (0x101c, 0xd10083ff, offset + 8), (0x14f8, 0xd100c3ff, offset + 12),
         (0x141c, 0xd10083ff, offset + 16),
         # Reset no longer owns the previous bulk ProRes table area.

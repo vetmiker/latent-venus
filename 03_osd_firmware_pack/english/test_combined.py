@@ -31,7 +31,7 @@ for data, start, off in [(core, 64, 8), (pkg, 32, 12)]:
 assert len(core) == 64 + struct.unpack_from("<I", core, 4)[0]
 assert len(pkg) <= 0x2e000 and struct.unpack_from('<I', pkg, 8)[0] == len(pkg)
 for i, (a, b) in enumerate(zip(source['S9CORE.BIN'], core)):
-    assert a == b or 4 <= i < 12 or i & ~3 in (0x294, 0xfb8, 0x101c, 0x141c, 0x14f8, 0x15b4) or c.TEXT <= i < c.END
+    assert a == b or 4 <= i < 12 or i & ~3 in (0x298, 0xfb8, 0x101c, 0x141c, 0x14f8, 0x15b4) or c.TEXT <= i < c.END
 rows = list(struct.iter_unpack('<III', image[0x1250:0x1250 + 181 * 12]))
 assert [q for q, fmt, area in rows if fmt == 9 and area == 0][:3] == [0x1db, 0x1d4, 0x1d8]
 assert rows[-1] == (65535, 0, 0)
@@ -92,7 +92,7 @@ u.reg_write(UC_ARM64_REG_X28, base + 0x18000)
 
 def boot(data, payload=pkg, valid=True):
     put(scratch, data)
-    put(resident, payload + bytes(8))
+    put(resident, payload + bytes(12))
     put(base + 0x10054, bytes(4))
     u.reg_write(UC_ARM64_REG_X23, len(payload))
     u.reg_write(UC_ARM64_REG_X19, base + 0x10000)
@@ -112,8 +112,38 @@ def boot(data, payload=pkg, valid=True):
         assert u.mem_read(resident, len(pkg)) == expected
 
 
-boot(b'BAD!' + before[4:], valid=False)
-boot(bytes(4) + b'\xff' * (len(before)-4), valid=False)
+assert core[0x214:0x298] == source['S9CORE.BIN'][0x214:0x298]
+for data in (b'BAD!' + before[4:], bytes(4) + b'\xff' * (len(before)-4),
+             image[:-1] + bytes([image[-1] ^ 1])):
+    boot(data)
+    assert call(0x141c, 14) != 0
+    assert call(0x14f8, 0) != 0
+    assert call(0x141c, 15) == 0
+    assert call(0x141c, 15) == 0
+    assert u.mem_read(scratch, len(data)) == data
+
+# Replay the camera's retained image, stock firmware sites and selected ProRes.
+# Invoke the actual upstream saved-selection loop with OG enabled.
+put(0x116527e42, b'\x09')
+for data in (image, before):
+    boot(data)
+    put(base + 0x18324, struct.pack('<II', 14, 3))
+    put(base + 0x18238, struct.pack('<III', 14, 15, 16))
+    put(base + 0x18418, struct.pack('<I', 3))
+    call(0x1f38, 0)
+    for _, delta, old, new in profiles[15][2]:
+        assert u.mem_read(c.BASE + delta, 4) == struct.pack('<I', new)
+    assert call(0x141c, 15) == 0
+    assert u.mem_read(scratch, len(data)) == image
+    assert call(0x141c, 14) != 0  # cannot remove while selected
+    for va, old, new, _ in plan:
+        assert u.mem_read(va, len(new)) == new
+    put(0x116527e42, b'\x06')
+    assert call(0x141c, 14) == 0
+    assert u.mem_read(scratch, len(data)) == data
+    put(0x116527e42, b'\x09')
+put(0x116527e42, b'\x06')
+print('PASS upstream verifier, unknown scratch isolation and saved ProRes reload')
 boot(before, pkg[:18] + bytes(2) + pkg[20:], False)
 boot(before, pkg[:-1] + bytes([pkg[-1] ^ 1]), False)
 for data in (bytes(len(image)), b'\xf0\xff\xff\xff' * (len(image)//4), before):
@@ -183,7 +213,7 @@ refused(scratch, b'BAD!')
 refused(resident + profiles[14][0] + 28, b"BAD!")
 refused(resident + len(pkg), b'BAD!')
 refused(resident + len(pkg) - 4, b'BAD!')
-refused(0x116527e42, b'\x09')
+refused(0x116527e42, b'\x03')
 for addr in (0x12161e290, 0x111000018, 0x121606810, 0x12169305c, 0x11652999a):
     for idx in (14, 15):
         refused(addr, b'\x01', idx)
