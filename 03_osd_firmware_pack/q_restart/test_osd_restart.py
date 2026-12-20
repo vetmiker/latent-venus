@@ -28,6 +28,10 @@ def replay(core, package, prior_q, scenario):
     for start, size in [(BASE, 0x60000), (KEY & ~4095, 4096),
                         (FRAME, 0x260000), (QUERY & ~4095, 4096)]:
         u.mem_map(start, size)
+    # Mock only the external layer services, final draw and cleanup.
+    for addr in (0x10fa4a000, 0x117b02000, 0x11e7f3000, 0x11c759000,
+                 0x11c75a000, 0x11c75b000):
+        u.mem_map(addr, 4096)
     u.mem_write(BASE, core)
     u.mem_write(PKG, package)
     # Native status refresh reads stock independent profile targets.
@@ -90,9 +94,13 @@ def replay(core, package, prior_q, scenario):
         uc.reg_write(UC_ARM64_REG_X0, value)
         uc.reg_write(UC_ARM64_REG_PC, uc.reg_read(UC_ARM64_REG_LR))
 
-    for addr in (QUERY, CREATE, ALLOC, 0x10f9598e0, 0x10f959f40, BASE + 0x1d40, BASE + 0x37ec):
+    for addr in (QUERY, CREATE, ALLOC, 0x10f9598e0, 0x10f959f40, BASE + 0x1d40,
+                 BASE + 0x37ec, BASE + 0x210c, 0x11c759ce0, 0x11c75b3c0,
+                 0x11c75ae40, 0x11c7598c0):
         u.hook_add(UC_HOOK_CODE, stub, begin=addr, end=addr)
 
+    put(0x10fa4af40, 1)
+    put(0x11e7f341c, 0x2a1303e2)
     slot = 0x10fae4d84 + 24 * 322
     u.mem_map(slot & ~4095, 4096)
     put(slot, 0x1000209)
@@ -107,8 +115,9 @@ def replay(core, package, prior_q, scenario):
     assert get(CTRL + 4) == 14 and get(UI + 0x33c) == 1
     if prior_q:
         key(Q)
-        # Model the overlay accepting the request. Run real close and release.
-        put(UI + 0x340, 1)
+        context()
+        run(BASE + 0x3cc4, BASE + 0x3d3c)
+        assert get(UI + 0x340) == 1 and get(UI + 0x400) == 0
         context()
         run(BASE + 0x3a40, END)
         key(0)
@@ -156,7 +165,10 @@ def replay(core, package, prior_q, scenario):
         assert get(UI + 0x33c) == 0
         return 'native Q retained' if fixed else 'worker exits, Q still consumed'
     assert get(CTRL + 4) == 14 and get(UI + 0x33c) == 1
-    return 'worker loop reached, Q request set'
+    context()
+    run(BASE + 0x3cc4, BASE + 0x3d3c)
+    assert get(UI + 0x340) == 1 and get(UI + 0x400) == 0
+    return 'menu dispatch reached'
 
 
 if __name__ == '__main__':
