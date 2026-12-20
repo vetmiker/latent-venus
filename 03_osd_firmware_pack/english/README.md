@@ -1,22 +1,22 @@
-# English OSD with ProRes open gate · DC-S9 0210
+# ProRes open gate for the upstream S9 menu
 
-**Experimental. This revision has only been tested in ARM64 emulation.** This builds one SD pack from upstream configuration B. It uses the existing State 8 base and unchanged OSD autorun loader. Keep the four generated files together. The standalone OG pack uses the same startup filename.
+Experimental SD build for the DC-S9 on firmware 2.1 (0210) with the State 8 base installed.
 
-- **Quality → ProRes OG + All-I** adds 5952 × 3968, 4096 × 2736 and 3840 × 2560 ProRes 422 at 23.98p alongside 43 All-I entries. Select MOV and stop recording before changing this switch or resetting all profiles.
-- **NR + Sharp Off** uses upstream S1 independently. **Video only. Still photos can be corrupted while S1 is active.** Switch Photo Style away and back after changing S1.
-- Select one video profile at a time. The upstream saved-mode startup option controls automatic reapplication.
+The existing ProRes + All-I profile adds three full-frame ProRes 422 qualities at 23.98p and 59.94 Hz. They appear in descending order at 5952 × 3968, 4096 × 2736 and 3840 × 2560. All 43 All-I entries and the other 16 profiles are preserved.
 
-## Build and test
+The upstream startup flag enables ProRes on each fresh package start. Turning it off lasts until restart. Stop recording and select MOV before disabling ProRes. The upstream NR + sharpening switch is independent and **video only**. Disable it before taking still photos.
 
-Requires Python 3.10+, Unicorn 2, Clang with AArch64 support, llvm-readobj and llvm-objcopy. Run from this directory with a new local output path.
+## Build
+
+From this directory, use Python 3.10+, Clang with AArch64 support, llvm-readobj, llvm-objcopy and Unicorn 2 for tests.
 
 ```sh
 python -B test_combined.py
-python -B combined.py /tmp/s9-english
+python -B combined.py --english /tmp/s9-og
 ```
 
-The builder pins the upstream archive. Each fresh package load checks two reads of 6,864 bytes of scratch RAM and fills the restore values in memory only. After upstream package verification, OG accepts all zeros, FF-like words with up to four cleared bits each, or the exact installed image. A retained image stays in place on restore. Unrecognized scratch blocks OG and Reset All while leaving the menu available.
+Omit `--english` for the original Chinese menu. English changes only text slots and their checksum. Both builds use configuration B's original loader, button handling, verification and reset code. The package places the OG code and tables inside the existing 8 KiB ProRes workspace.
 
-OG and S1 transitions require idle recording controllers, an intact resident package and a fully original or fully applied profile. OG also checks the stock HEVC row. Saved profiles can reapply with ProRes selected. Switch to MOV before disabling OG. Reset All checks both profiles first. On a failed store the guard attempts to reverse its own changes, leaving unfamiliar words alone. This cannot guarantee recovery after power loss or concurrent firmware changes.
+Back up the previous SD files and copy the four output files together to the card root. Keep `S9MOD.CFG` for saved options. For the first start after changing builds, power off, wait for card activity to stop and remove the battery briefly to clear the previous build from RAM.
 
-The emulator runs the loader validation, toggles, profile operations and reset with mocked display and cache calls. Use `--capture FILE` on the test to replay a private address-to-hex JSON scratch capture. Actual startup, saved selections, menu layout and recording still need camera verification.
+The emulator checks the native profile engine and live-view dispatch. It cannot verify the LCD, physical Q button, recording or power-switch behavior. Test these on the camera before relying on the build.

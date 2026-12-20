@@ -1,4 +1,4 @@
-"""Experimental DC-S9 0210 English OSD and open-gate integration."""
+"""Add open gate to the upstream DC-S9 0210 OSD profile package."""
 import hashlib
 from pathlib import Path
 import struct
@@ -54,92 +54,65 @@ def profiles(pkg):
 
 
 def merged_layout(pkg):
-    """Keep the recording and display code fixed. Move only the two menu tables."""
-    image, plan = og.fixed_layout()
+    """Use only the 8 KiB range owned by upstream's ProRes reset."""
     _, key, ops = list(profiles(pkg))[14]
     if key != 11 or [op[0] for op in ops[:2]] != [2, 2]:
         raise ValueError('Unexpected ProRes profile')
+    base = BASE + ops[0][1]
+    if base != 0x11E5B4000:
+        raise ValueError('Unexpected ProRes scratch address')
+    image, plan = og.fixed_layout(base)
     quality, formats = [pkg[start:start + size] for _, _, start, size in ops[:2]]
-    # OG removes five unsupported donor entries from the first 142 rows.
-    # Append the 43 upstream All-I entries and the original terminator.
-    base_rows = og.quality_list(quality)
-    if base_rows != image[og.OG_LIST:og.OG_LIST + len(base_rows)] or formats != image[og.OG_FMT:og.OG_LIST]:
+    rows = og.quality_list(quality)
+    if rows != image[og.OG_LIST:og.OG_LIST + len(rows)] or formats != image[og.OG_FMT:og.OG_LIST]:
         raise ValueError('Upstream tables no longer match OG')
-    rows = base_rows[:-12] + quality[142 * 12:186 * 12]
-    if len(rows) != 181 * 12 or rows[-12:] != base_rows[-12:]:
-        raise ValueError('Unexpected quality list')
-    fmt, listing = 0x1200, 0x1250
-    if any(image[fmt:og.OG_FMT]) or listing + len(rows) > len(image):
-        raise ValueError('Menu space unavailable')
-    merged = (image[:fmt] + formats + rows).ljust(len(image), b'\0')
-    targets = {og.FIXED_BASE + og.OG_FMT: fmt, og.FIXED_BASE + og.OG_LIST: listing}
-    records = []
-    for va, old, new, label in plan:
-        if label in ('alli_add', 'prores_add'):
-            new = struct.pack('<Q', og.FIXED_BASE + targets[int.from_bytes(new, 'little')])
-        records.append((va, old, new, label))
-    return merged, records
+    # Preserve all 43 All-I rows and the terminator after the OG rows.
+    image = image[:og.OG_LIST] + rows[:-12] + quality[142 * 12:186 * 12]
+    if len(image) > 0x2000 or image[-12:] != rows[-12:]:
+        raise ValueError('Invalid ProRes table')
+    return base, image, plan
 
 
 def combine(pkg):
-    """Use checked word operations for scratch so reverse restore preserves its exact contents."""
-    image, plan = merged_layout(pkg)
-    before = bytes(len(image))  # Filled in resident RAM at boot.
-    records = [(og.FIXED_BASE, before, image, 'image'), *plan]
-    replacements = []
-    for address, old, new, name in records:
+    base, image, plan = merged_layout(pkg)
+    entries = list(profiles(pkg))
+    # One native bulk copy followed by native checked word operations.
+    # The HEVC reference is read-only. Publish the menu pointers last.
+    words = []
+    for addr, old, new, label in plan:
+        if label == 'stock HEVC':
+            continue
         for off in range(0, len(old), 4):
             a, b = (struct.unpack_from('<I', data, off)[0] for data in (old, new))
-            # The original HEVC reference must remain read-only.
-            if name != 'stock HEVC':
-                replacements.append((0x101, address + off - BASE, a, b))
-    targets = {op[1] for op in replacements}
-    if len(targets) != len(replacements):
+            if a != b:
+                words.append((0x101, addr + off - BASE, a, b))
+    targets = {op[1] for op in words}
+    if len(targets) != len(words):
         raise ValueError('Overlapping OG records')
-    table = list(profiles(pkg))
-    if len(table) != 17 or table[14][1] != 11 or table[15][1] != 26:
-        raise ValueError('Unknown profile directory')
-    result = bytearray(pkg[:760])
-    for pos, key, ops in table:
+    result = bytearray(pkg[:PROFILE.unpack_from(pkg, entries[0][0])[3]])
+    for pos, key, ops in entries:
         if key == 11:
-            ops = replacements
-        elif any(op[0] & 255 != 1 or op[1] in targets for op in ops):
+            result[pos + 3] = 1  # Native boot default, independent of saved toggles.
+            bulk = len(result)
+            ops = [(2, base - BASE, 0, len(image)), *words]
+        elif any(t & 255 != 1 or v in targets or base <= BASE + v < base + 0x2000
+                 for t, v, _, _ in ops):
             raise ValueError(f'Conflicting profile {key}')
         struct.pack_into('<II', result, pos + 28, len(result), len(ops))
         result.extend(b''.join(OP.pack(*op) for op in ops))
+    struct.pack_into('<I', result, bulk + 8, len(result))
     struct.pack_into('<I', result, 28, len(result))
+    result.extend(image)
     struct.pack_into('<II', result, 8, len(result), fnv1a32(result[32:]))
     return bytes(result)
 
 
-def build():
+def build(*, english_labels=False):
     files = source()
-    image, plan = merged_layout(files['S9MOD.PKG'])
+    core = files['S9CORE.BIN']
+    if english_labels:
+        core = english(core)
     pkg = combine(files['S9MOD.PKG'])
-    core = bytearray(english(files['S9CORE.BIN']))
-    [(hevc, ref)] = [(va, old) for va, old, _, tag in plan if tag == 'stock HEVC']
-    entries = list(profiles(pkg))
-    if len(pkg) + 12 > 0x2e000 or any(pkg[pos + 3] for pos, _, _ in entries):
-        raise ValueError('Invalid package size or direct boot operations')
-    slots = struct.unpack_from('<I', pkg, entries[14][0] + 28)[0] + 8
-    offset = len(core)
-    core.extend(og.assemble((HERE / 'guard.s').read_text().format(
-        offset=offset, size=len(pkg), slots=slots, scratch=og.FIXED_BASE,
-        words=len(image)//4, base=BASE, hevc=hevc, refwords=len(ref)//4,
-        reference=','.join(map(str, ref)), header=','.join(map(str, pkg[:32])))))
-    if len(core) > 49152:
-        raise ValueError('Core too large')
-    for site, expected, target in [
-        (0x298, 0x52800029, offset), (0xfb8, 0xd10083ff, offset + 4),
-        (0x101c, 0xd10083ff, offset + 8), (0x14f8, 0xd100c3ff, offset + 12),
-        (0x141c, 0xd10083ff, offset + 16),
-        # Reset no longer owns the previous bulk ProRes table area.
-        (0x15b4, 0xd2880000, 0x15d4),
-    ]:
-        if struct.unpack_from('<I', core, site)[0] != expected:
-            raise ValueError(f'Unexpected core instruction at {site:#x}')
-        struct.pack_into('<I', core, site, og.branch(site, target))
-    struct.pack_into('<II', core, 4, len(core) - 64, fnv1a32(core[64:]))
     for name, data in [('S9MOD.PKG', pkg), ('S9CORE.BIN', bytes(core))]:
         def stamp(blob):
             return f'{len(blob):5} B  {hashlib.sha256(blob).hexdigest()}'.encode()
@@ -152,10 +125,12 @@ def build():
 
 if __name__ == '__main__':
     import argparse
-    parser = argparse.ArgumentParser(description='Stage experimental English OSD in a new directory')
+    parser = argparse.ArgumentParser(description='Build upstream OSD with ProRes open gate')
     parser.add_argument('directory', type=Path)
-    out = parser.parse_args().directory
-    package = build()
+    parser.add_argument('--english', action='store_true', help='Use English OSD labels')
+    args = parser.parse_args()
+    out = args.directory
+    package = build(english_labels=args.english)
     out.mkdir()
     for filename, contents in package.items():
         (out / filename).write_bytes(contents)
