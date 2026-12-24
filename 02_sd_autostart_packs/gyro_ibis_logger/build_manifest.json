@@ -1,12 +1,16 @@
 {
   "pack": "gyro_ibis_logger",
-  "version": "1.7",
+  "version": "1.7-preview",
   "target_firmware": "DC-S9 FW 0210",
-  "camera_tested": true,
-  "camera_tested_modes": [
-    "6K65"
-  ],
+  "camera_tested": false,
+  "camera_tested_modes": [],
   "camera_tested_before": [
+    {
+      "version": "1.7",
+      "modes": [
+        "6K65"
+      ]
+    },
     {
       "version": "1.6",
       "modes": [
@@ -58,8 +62,8 @@
       "sha256": "5454349807bf2323395db428d736cc2a8562663e24c86b30e14d6204fa012e9a"
     },
     "S9GYRO.DAT": {
-      "size": 33280,
-      "sha256": "88c685ce8fb43d7a4313fbf2094ee15f6c5aa2b532b662599ddf9eb479e07028"
+      "size": 34816,
+      "sha256": "94a6bb83e89b7a735d4fad6f8f4184154e095a09f5d3d27450ddf630a2873b74"
     },
     "S9GYRO.CFG": {
       "size": 709,
@@ -110,8 +114,8 @@
     {
       "name": "extension",
       "address": "0x11E674C00",
-      "size": 2752,
-      "sha256": "b1e689ea9b97f39802ea7ba028eaef211b9f674ac97b481741e086e421215471",
+      "size": 3996,
+      "sha256": "061458beb289640e5d507ebdecc533bd5f3cb6843740a26a4c99e333ed320fe1",
       "in_check_mode": false
     },
     {
@@ -348,10 +352,8 @@
     ]
   },
   "video_6K65": {
-    "camera_tested": true,
-    "camera_tested_rates_with_logger": [
-      "29.97"
-    ],
+    "camera_tested": false,
+    "camera_tested_rates_with_logger": [],
     "writes_jsonl": true,
     "tile_columns_address": "0x11E675FC0",
     "firmware_words": [
@@ -454,6 +456,46 @@
         "address": "0x11E3D7A38",
         "stock": "0x00000F8000001740",
         "new": "0x00000F80000012A0"
+      },
+      {
+        "address": "0x11CB97B00",
+        "stock": "0x9403A54B9403B88C",
+        "new": "0x9403A54B946B77C0"
+      },
+      {
+        "address": "0x11CB97C40",
+        "stock": "0x9403B83BF9000BFE",
+        "new": "0x946B776FF9000BFE"
+      },
+      {
+        "address": "0x11CA83B20",
+        "stock": "0x14076FFBA8C453F3",
+        "new": "0x146FC7B8A8C453F3"
+      },
+      {
+        "address": "0x11CA7F568",
+        "stock": "0x291652759407816A",
+        "new": "0x29165275946FD928"
+      },
+      {
+        "address": "0x11CA883E0",
+        "stock": "0x94075DCBF95E3BE0",
+        "new": "0x946FB589F95E3BE0"
+      },
+      {
+        "address": "0x11CA89428",
+        "stock": "0xD2860612940759BA",
+        "new": "0xD2860612946FB178"
+      },
+      {
+        "address": "0x11CA97308",
+        "stock": "0x94072201F96153E0",
+        "new": "0x946F79BFF96153E0"
+      },
+      {
+        "address": "0x11E7962A8",
+        "stock": "0x7940EFFC97FFB572",
+        "new": "0x7940EFFC97FB7DD9"
       }
     ]
   },

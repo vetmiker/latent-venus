@@ -13,6 +13,7 @@ from __future__ import annotations
 import functools
 
 import layout as L
+import preview
 from s9auto_gyro import _bytes, assemble, mov64
 
 g = L.g
@@ -337,6 +338,9 @@ v_table65:
 @functools.lru_cache(maxsize=1)
 def code() -> bytes:
     blob = assemble(source(), L.EXT_CODE)
+    if L.EXT_CODE + len(blob) > preview.BASE:
+        raise RuntimeError("extension overlaps preview")
+    blob = blob.ljust(preview.BASE - L.EXT_CODE, b"\0") + preview.code(L.STATE + L.S_MODE, L.M_6K65, L.STATE + L.S_VID)
     if len(blob) > L.EXT_CODE_MAX:
         raise RuntimeError("extension is %d bytes, %d too many" % (len(blob), len(blob) - L.EXT_CODE_MAX))
     return blob

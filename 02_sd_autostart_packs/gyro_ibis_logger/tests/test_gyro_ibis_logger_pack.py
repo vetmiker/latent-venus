@@ -461,8 +461,8 @@ class Clips(unittest.TestCase):
 
 
 class FullHeight65(unittest.TestCase):
-    """MODE=6K65: 20 firmware words and a tile table for 4768x3968, with a complete JSONL at 29.97p and 23.98p."""
-    M, N = L.M_6K65, 20
+    """MODE=6K65: 28 firmware words and a tile table for 4768x3968, with a complete JSONL at 29.97p and 23.98p."""
+    M, N = L.M_6K65, 28
     KW = {T30: dict(KW30, frame=(4768, 3968), crop=(4768, 3968)), T24: dict(KW6K24, frame=(4768, 3968), crop=(4768, 3968))}
 
     def test_word_list(self):
@@ -470,7 +470,7 @@ class FullHeight65(unittest.TestCase):
         other = {a for _n, a, _o, _w in L.SITES} | {a & ~7 for a, _v in L.FW_ANCHORS} | {L.P09_ANCHOR} | {a for a, _s, _n in L.video_words()}
         self.assertEqual((len(words), len({a for a, _s, _n in words})), (self.N, self.N))
         for a, stock, new in words:
-            self.assertTrue(a % 8 == 0 and 0x11C336000 <= a < 0x11E5AA000 and stock != new and a not in other, hex(a))
+            self.assertTrue(a % 8 == 0 and (0x11C336000 <= a < 0x11E5AA000 or a == 0x11E7962A8) and stock != new and a not in other, hex(a))
             self.assertFalse(L.REGION <= new < L.REGION_END and new != L.TILES_65, hex(a))        # nothing points at the logger
         self.assertEqual([a for a, _s, new in words if new == L.TILES_65], [0x11D627E18])
         self.assertEqual((struct.unpack_from("<2H", L.TILES_65_DATA), 75 * 32 % 96), ((2, 75), 0))

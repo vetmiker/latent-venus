@@ -1,6 +1,10 @@
 # gyro_ibis_logger · 陀螺仪 + IBIS 记录 SD 自启包 / Gyro + IBIS logger autostart pack（DC-S9 FW 0210）
 
-> **当前文件是 1.7 版，2026-12-23 已上机：`MODE=6K65`、29.97p、一条 17 秒片段，视频旁只有一个完整的 `JSONL`；其他模式只用此前版本上过机。**能写 `JSONL` 的片段现在只写这一个文件，不再写 `GCSV` 和 `IBS`；写不出 `JSONL` 的片段仍保留原始文件。记录器本体只改动一条指令，其余与 1.6 版相同。
+**6K65 取景测试版，尚未上机。下列上机结果仅适用于原版。**
+
+**Experimental 6K65 preview build.** The hardware results below apply to the original releases. The loader still reports 1.7. Run `python -B tests/test_preview.py` for the offline display checks. Verify the LCD edges against a recorded grid at both frame rates before relying on the guide.
+
+> **原版 1.7，2026-12-23 已上机：`MODE=6K65`、29.97p、一条 17 秒片段，视频旁只有一个完整的 `JSONL`；其他模式只用此前版本上过机。**能写 `JSONL` 的片段现在只写这一个文件，不再写 `GCSV` 和 `IBS`；写不出 `JSONL` 的片段仍保留原始文件。记录器本体只改动一条指令，其余与 1.6 版相同。
 >
 > **1.6 版，2026-12-23 已上机：`MODE=6K65` 在 29.97p 录制一条 13.5 秒片段，视频与 `JSONL` 均完整；23.98p 未试。**它新增 `MODE=6K65`：6K 全高 6:5（4768×3968）视频模式加记录，见[说明](#6k65说明)。以下其他模式的结果来自 1.5 和 1.3 版。
 >
@@ -8,7 +12,7 @@
 >
 > **1.3 版已于 2026-12-22 在同一台 DC-S9（FW 0210）上从 SD 卡运行成功**：内存检查通过，`MODE=6K30` 录制的一条 31 秒 6K 全开门片段数据完整并同步。**本包尚未测试**：开启记录时 1 分钟以上的片段，以及 `4K24`、`GCSV`、`AUTO` 和 `4KOG60` 模式。见[真机记录](#真机记录)。
 >
-> **The files here are version 1.7, run on a camera on 2026-12-23 with `MODE=6K65` at 29.97p: one 17-second clip with a single, complete `JSONL` next to it. The other modes ran on a camera only with earlier versions.** A clip that gets a `JSONL` now gets only that file, no `GCSV` and `IBS`; a clip that cannot get one keeps its raw files. One instruction of the logger itself changed, the rest is as in 1.6.
+> **Original version 1.7, run on a camera on 2026-12-23 with `MODE=6K65` at 29.97p: one 17-second clip with a single, complete `JSONL` next to it. The other modes ran on a camera only with earlier versions.** A clip that gets a `JSONL` now gets only that file, no `GCSV` and `IBS`; a clip that cannot get one keeps its raw files. One instruction of the logger itself changed, the rest is as in 1.6.
 >
 > **Version 1.6: `MODE=6K65` ran on a camera on 2026-12-23**: one 13.5-second clip at 29.97p, with the video and `JSONL` complete. 23.98p has not been tried with it. It adds `MODE=6K65`: the 6K full-height 6:5 (4768×3968) video mode plus logging, see [its section](#6k65-6k-full-height-65). The results below for other modes are from versions 1.5 and 1.3.
 >
@@ -84,14 +88,14 @@
 
 ### 6K65：6K 全高 6:5
 
-菜单选原厂 **MOV · 6K（5952×3968）29.97p 或 23.98p · HEVC 4:2:0 10-bit**，文件为 4768×3968。画面高度不变，左右各少约 10%；实时取景仍为 3:2。该视频模式单独经串口装入时两种帧率都已正常录制；从卡上开机装入并与记录器同时运行，已在 29.97p 上机一次。
+菜单选原厂 **MOV · 6K（5952×3968）29.97p 或 23.98p · HEVC 4:2:0 10-bit**，文件为 4768×3968。画面高度不变，左右各少约 10%；本测试版将实时取景和白框调整为 6:5。该视频模式单独经串口装入时两种帧率都已正常录制；从卡上开机装入并与记录器同时运行，已在 29.97p 上机一次。
 
-- 开机先核对 20 个固件字的原厂值，**有一个不符就一个都不写**，此时相机仍录原厂 6K，`JSONL` 也按原厂 6K 写。只写内存。
+- 开机先核对 28 个固件字的原厂值，**有一个不符就一个都不写**，此时相机仍录原厂 6K，`JSONL` 也按原厂 6K 写。只写内存。
 - 与 `6KOG` 用同样的传感器读出和全高，因此起始延迟和读出时间沿用其数值；只有画幅宽度和裁切不同。
 - 装入后不要再录其他 4K 片段并使用其 `JSONL`：按帧率识别，画幅会错。
 - 关闭电子防抖。换用其他 `MODE=` 前取出电池 30 秒。
 
-步骤：第一行改为 `MODE=6K65`，删除旧的 `S9GYRO.TXT`，取出电池 30 秒，开机等 15 秒；把画质切到别的再切回；确认实时取景在动，录 10 秒；等约 10 秒再关机。`S9GYRO.TXT` 应显示 `applied, 20 of 20 firmware words in place now` 和 `JSONL written 1`。若死机：取出电池，换卡。
+步骤：第一行改为 `MODE=6K65`，删除旧的 `S9GYRO.TXT`，取出电池 30 秒，开机等 15 秒；把画质切到别的再切回；确认实时取景在动，录 10 秒；等约 10 秒再关机。`S9GYRO.TXT` 应显示 `applied, 28 of 28 firmware words in place now` 和 `JSONL written 1`。若死机：取出电池，换卡。
 
 ### 4KOG60：4K 全开门 59.94p
 
@@ -242,9 +246,9 @@ At 23.98p, `6KOG` uses a readout time of 25 ms, which is **carried over from 29.
 
 ### 6K65: 6K full height 6:5
 
-In the camera menu choose the stock **MOV · 6K (5952×3968) 29.97p or 23.98p · HEVC 4:2:0 10-bit**. The file is 4768×3968: full height, about 10 % less on each side. Live view stays 3:2. Loaded over serial without the logger, this video mode recorded cleanly at both rates. Installed from the card at power-on, together with the logger, it has recorded one clip at 29.97p.
+In the camera menu choose the stock **MOV · 6K (5952×3968) 29.97p or 23.98p · HEVC 4:2:0 10-bit**. The file is 4768×3968: full height, about 10 % less on each side. This build targets a 6:5 preview and framing guide, or 2.40:1 at 2× desqueeze. Loaded over serial without the logger, this video mode recorded cleanly at both rates. Installed from the card at power-on, together with the logger, it has recorded one clip at 29.97p.
 
-- At power-on the stock value of all 20 firmware words is checked. **If a single one differs, none is written**; the camera then records stock 6K, and the `JSONL` describes stock 6K. RAM only.
+- At power-on the stock value of all 28 firmware words is checked. **If a single one differs, none is written**; the camera then records stock 6K, and the `JSONL` describes stock 6K. RAM only.
 - The sensor readout and height are those of `6KOG`, so its start delay and readout time are carried over. Only the frame width and crop differ.
 - Do not use the `JSONL` of 4K clips recorded in this mode: the mode goes by frame rate, so their frame size would be wrong.
 - Switch electronic stabilization off. Take the battery out for 30 seconds before using another `MODE=`.
@@ -255,7 +259,7 @@ Steps:
 1. Change the first line to `MODE=6K65`, delete the old `S9GYRO.TXT`, take the battery out for 30 seconds, start, and wait 15 seconds.
 2. Switch to another quality and back once. If live view moves, record 10 seconds. If it freezes: battery out, other card.
 3. Wait about 10 seconds after recording before switching off.
-4. `S9GYRO.TXT` should say `applied, 20 of 20 firmware words in place now`, `start measured 1` and `JSONL written 1`.
+4. `S9GYRO.TXT` should say `applied, 28 of 28 firmware words in place now`, `start measured 1` and `JSONL written 1`.
 
 ### 4KOG60: 4K open gate 59.94p
 
