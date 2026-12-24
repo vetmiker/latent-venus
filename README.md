@@ -37,7 +37,7 @@ latent-venus/                              [根目录：总项目]
 │   ├── gyro_ibis_logger/                  [陀螺仪 + IBIS 记录自启包，6K30 已上机]
 │   │   ├── README.md                      使用说明、上机测试步骤、恢复方法
 │   │   ├── build_manifest.json            构建清单、上游提交与 SHA-256
-│   │   └── sd_root/                       S9AUTO.BIN (1,380 B) + S9GYRO.DAT (31,744 B) + S9GYRO.CFG
+│   │   └── sd_root/                       S9AUTO.BIN (1,384 B) + S9GYRO.DAT (34,816 B) + S9GYRO.CFG
 │   ├── prores_alli/                       [ProRes + All-Intra 双文件自启包]
 │   │   ├── README.md                      使用说明、字节规格、离线彩排结果
 │   │   ├── build_manifest.json            构建清单与全部 17 站点地址映射
@@ -223,7 +223,7 @@ latent-venus/                              [Repository root]
 │   ├── gyro_ibis_logger/                  [Gyro + IBIS logger pack, 6K30 camera-tested]
 │   │   ├── README.md                      Usage, camera test plan, recovery
 │   │   ├── build_manifest.json            Build manifest, pinned upstream commit and SHA-256
-│   │   └── sd_root/                       S9AUTO.BIN (1,380 B) + S9GYRO.DAT (31,744 B) + S9GYRO.CFG
+│   │   └── sd_root/                       S9AUTO.BIN (1,384 B) + S9GYRO.DAT (34,816 B) + S9GYRO.CFG
 │   ├── prores_alli/                       [ProRes + All-Intra two-file pack]
 │   │   ├── README.md                      Usage, byte layout, offline rehearsal results
 │   │   ├── build_manifest.json            Build manifest and all 17 patch-site addresses
