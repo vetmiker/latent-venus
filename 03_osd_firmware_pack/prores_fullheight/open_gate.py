@@ -453,9 +453,13 @@ records:
 
 
 def quality_list(raw):
-    """Keep stock order outside the five full-frame slots. Omit the 43 All-Intra additions."""
+    """Build the base list. The packer appends the All-Intra rows."""
     row = struct.Struct("<III")
     rows = list(row.iter_unpack(raw[: 142 * row.size]))
+    # The other three unnamed 4:3 ProRes donors render as blank APS-C
+    # entries in the 59.94 Hz list. Leave their firmware records intact.
+    for qid in (0x1E2, 0x1E0, 0x1E5):
+        rows.remove((qid, 9, 0))
     slots = sorted(rows.index((p[1], 9, 0)) for p in OG_PROFILES)
     for slot, profile in zip(slots, sorted(OG_PROFILES, key=lambda p: -p[8]*p[9])):
         rows[slot] = (profile[1], 9, 0)

@@ -26,10 +26,16 @@ for (pos, key, ops), (before, old_key, old_ops) in zip(c.profiles(pkg), c.profil
         changes = list(normalized(pkg, ops))
         quality = list(normalized(stock, old_ops))[0][2]
 image = changes[0][2]
-assert len(image) == 8192
+assert len(image) <= c.og.IMAGE_SIZE
 rows = list(struct.iter_unpack('<III', image[c.og.OG_LIST:]))
 assert [q for q, fmt, area in rows if fmt == 9 and area == 0][:5] == [0x1db,0x1d4,0x1d7,0x1d8,0x1dd]
-assert sorted(rows) == sorted(struct.iter_unpack('<III', quality[:186*12]))
+stock_rows = list(struct.iter_unpack('<III', quality[:186*12]))
+blanks = {(0x1e2, 9, 0), (0x1e0, 9, 0), (0x1e5, 9, 0)}
+custom = {(p[1], 9, 0) for p in c.og.OG_PROFILES}
+assert len(rows) == len(stock_rows) - len(blanks)
+assert [r for r in rows if r not in custom] == [
+    r for r in stock_rows if r not in custom and r not in blanks
+]
 assert image[-44*12:] == quality[142*12:186*12]
 
 
