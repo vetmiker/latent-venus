@@ -90,9 +90,13 @@ FULL_HEIGHT_65 = (4768, 3968)                                     # MODE=6K65: f
 
 
 def video_words(mode: int = M_4KOG60) -> list[tuple[int, int, int]]:
-    """(address, stock value, new value) of every firmware word of a camera-proven video mode."""
+    """Checked firmware edits, including display branches for 6K65 only."""
     with open(os.path.join(SPEC_DIR, VIDEO_SPECS[mode]), encoding="utf-8") as handle:
-        return [(int(w["va"], 16), int(w["stock"], 16), int(w["patch"], 16)) for w in json.load(handle)["firmware_words"]]
+        words = [(int(w["va"], 16), int(w["stock"], 16), int(w["patch"], 16)) for w in json.load(handle)["firmware_words"]]
+    if mode == M_6K65:
+        import preview
+        words.extend(preview.words())
+    return words
 
 
 def frame_ticks(variant: int) -> int:
