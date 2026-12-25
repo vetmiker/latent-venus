@@ -1,5 +1,9 @@
 # latent-venus — DC-S9 FW 0210 · State 8 持久化底座 + SD 卡自启包 + 通用多语言 OSD 扩展菜单
 
+**Fork testing on DC-S9 0210** · [Five full-height ProRes modes](03_osd_firmware_pack/prores_fullheight/) · [Q mode preservation](03_osd_firmware_pack/q_mode/) · [6:5 HEVC preview on yshui1’s gyro pack](02_sd_autostart_packs/gyro_ibis_logger/)
+
+The first two builders can share an output folder. Use their S9MOD.PKG and S9CORE.BIN with the matching upstream RC31 pack. The gyro pack has a separate startup file. Use one pack at a time. The upstream ZIPs below are unchanged.
+
 > **Latent Venus** 是一个 LUMIX DC-S9（FW 0210）/ Venus Engine 固件研究项目。名字取自摄影中的「潜影」（latent image）——能力早已存在于机器之中，只是等待显影。
 
 [中文](#中文) · [English](#english) · [Standalone English Edition (README_EN.md)](README_EN.md) · [B_RC31 发布说明 (CN/EN)](03_osd_firmware_pack/RELEASE_NOTES_B_RC31.md) · [B_RC27 EN Notes](03_osd_firmware_pack/RELEASE_NOTES_B_RC27_EN.md)
